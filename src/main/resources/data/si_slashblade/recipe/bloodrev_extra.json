@@ -1,0 +1,58 @@
+{
+  "type": "slashblade:shaped_blade",
+  "category": "equipment",
+  "pattern": [
+    "XXC",
+    "YBY",
+    "CZZ"
+  ],
+  "key": {
+    "B": {
+      "type": "slashblade:blade",
+      "items": [
+        "si_slashblade:mrblade_final"
+      ],
+      "request": {
+        "name": "si_slashblade:mrblade_final",
+        "kill": 1500,
+        "proud_soul": 5000,
+        "refine": 10,
+        "enchantments": [
+          {
+            "id": "minecraft:power",
+            "lvl": 3
+          },
+          {
+            "id": "minecraft:unbreaking",
+            "lvl": 3
+          },
+          {
+            "id": "minecraft:sharpness",
+            "lvl": 3
+          }
+        ]
+      }
+    },
+    "X": {
+      "item": "mio_icif:resource/item_super_iridium_compress_plate"
+    },
+    "Z": {
+      "item": "mio_icif:resource/item_nano_living_metal"
+    },
+    "Y": {
+      "item": "mio_icif:normal/item_super_lapotron_crystal"
+    },
+    "C": {
+      "item": "minecraft:nether_star"
+    }
+  },
+  "result": {
+    "id": "si_slashblade:bloodrev_extra"
+  },
+  "blade": "si_slashblade:legacy/bloodrev_extra",
+  "neoforge:conditions": [
+    {
+      "type": "si_slashblade:recipes_enabled"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="Internal test harness"
+[[mods]]
+modId="si_slashblade_contracts"
+version="1"
+displayName="SI SlashBlade contract tests (not shipped)"

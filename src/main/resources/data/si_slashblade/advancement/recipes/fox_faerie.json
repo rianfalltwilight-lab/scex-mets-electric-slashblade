@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "has_blade": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "slashblade:slashblade"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "si_slashblade:fox_faerie"
+    ]
+  },
+  "neoforge:conditions": [
+    {
+      "type": "si_slashblade:recipes_enabled"
+    }
+  ]
+}

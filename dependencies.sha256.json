@@ -1,0 +1,22 @@
+[
+  {
+    "file": "[拔刀剑：重锋] SlashBladeResharped-2.0.5-1.21.1.jar",
+    "size": 3880588,
+    "sha256": "5b60ff41d89d63e34fbae3d20d9663ae96aa4c594a10b9889a4a39905d44d1c4"
+  },
+  {
+    "file": "[拔刀剑重锋核心] mrqxs_Slashblade_Core-1.21.1-1.4.4.jar",
+    "size": 102342,
+    "sha256": "7d9fd6ecf3d456923e4cfc92b503e880719aec5aed1cbb8fc46c607110b0fc98"
+  },
+  {
+    "file": "[饰品栏API] curios-neoforge-9.5.1+1.21.1.jar",
+    "size": 410690,
+    "sha256": "a45df2125c26219974aba7507ffc9afe7b83acc941a386af3faacb1cc0056fde"
+  },
+  {
+    "file": "[SI] SingularityIteration-0.1.7.10-beta.jar",
+    "size": 7813173,
+    "sha256": "db5ae94bc9bd259e1f132b0233272e2bb63e537dd640b7e5c1aa36d17ac87062"
+  }
+]

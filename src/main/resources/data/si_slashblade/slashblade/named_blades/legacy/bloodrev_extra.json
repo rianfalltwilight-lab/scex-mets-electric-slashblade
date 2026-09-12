@@ -1,0 +1,39 @@
+{
+  "item": "si_slashblade:bloodrev_extra",
+  "name": "si_slashblade:bloodrev_extra",
+  "render": {
+    "model": "si_slashblade:model/named/mrblade/advanced.obj",
+    "texture": "si_slashblade:model/named/mrblade/texture_blood.png",
+    "carry_type": "pso2",
+    "summon_sword_color": 12326679
+  },
+  "properties": {
+    "attack_base": 1024,
+    "max_damage": 1280,
+    "slash_art": "si_slashblade:blood_revolution",
+    "sword_type": [
+      "bewitched"
+    ],
+    "special_effects": [
+      "si_slashblade:blood"
+    ]
+  },
+  "enchantments": [
+    {
+      "id": "minecraft:power",
+      "lvl": 12
+    },
+    {
+      "id": "minecraft:unbreaking",
+      "lvl": 12
+    },
+    {
+      "id": "minecraft:sharpness",
+      "lvl": 12
+    },
+    {
+      "id": "minecraft:looting",
+      "lvl": 3
+    }
+  ]
+}

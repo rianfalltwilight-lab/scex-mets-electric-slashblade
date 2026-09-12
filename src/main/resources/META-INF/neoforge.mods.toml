@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="METS custom license; author-approved publication; see LICENSE-METS.txt"
+[[mods]]
+modId="si_slashblade"
+version="${mod_version}"
+displayName="Singularity Iteration x SlashBlade Integration"
+authors="SCEX; original METS: LT_lrsoft; AI assistance: OpenAI Codex"
+description='''Unofficial port of the electric SlashBlade content from More Electric Tools by LT_lrsoft, adapted for Singularity Iteration and Minecraft 1.21.1.'''
+[[mixins]]
+config="si_slashblade.mixins.json"
+[[dependencies.si_slashblade]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+[[dependencies.si_slashblade]]
+modId="neoforge"
+type="required"
+# Runtime patch versions are independent of the reproducible build input.
+versionRange="[21.1,)"
+side="BOTH"
+[[dependencies.si_slashblade]]
+modId="mio_icif"
+type="required"
+versionRange="[0.1.7.10]"
+side="BOTH"
+[[dependencies.si_slashblade]]
+modId="slashblade"
+type="required"
+# Framework required; compatible releases are not blocked solely by their version number.
+versionRange="[0,)"
+side="BOTH"

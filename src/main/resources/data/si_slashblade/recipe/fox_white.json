@@ -1,0 +1,38 @@
+{
+  "type": "slashblade:shaped_blade",
+  "category": "equipment",
+  "pattern": [
+    "XAX",
+    "XBX",
+    "CAC"
+  ],
+  "key": {
+    "X": {
+      "item": "mio_icif:resource/item_golden_casing"
+    },
+    "A": {
+      "item": "mio_icif:normal/item_circuit"
+    },
+    "B": {
+      "type": "slashblade:blade",
+      "items": [
+        "slashblade:slashblade"
+      ],
+      "request": {
+        "kill": 70
+      }
+    },
+    "C": {
+      "item": "mio_icif:normal/item_lithium_battery"
+    }
+  },
+  "result": {
+    "id": "si_slashblade:fox_white"
+  },
+  "blade": "si_slashblade:legacy/fox_white",
+  "neoforge:conditions": [
+    {
+      "type": "si_slashblade:recipes_enabled"
+    }
+  ]
+}

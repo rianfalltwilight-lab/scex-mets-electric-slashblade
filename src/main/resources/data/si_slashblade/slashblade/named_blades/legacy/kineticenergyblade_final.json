@@ -1,0 +1,35 @@
+{
+  "item": "si_slashblade:kineticenergyblade_final",
+  "name": "si_slashblade:kineticenergyblade_final",
+  "render": {
+    "model": "si_slashblade:model/named/mrblade/advanced.obj",
+    "texture": "si_slashblade:model/named/mrblade/texture2.png",
+    "carry_type": "ninja",
+    "summon_sword_color": 14276889
+  },
+  "properties": {
+    "attack_base": 20,
+    "max_damage": 451,
+    "slash_art": "si_slashblade:kinetic_impact",
+    "sword_type": [
+      "bewitched"
+    ],
+    "special_effects": [
+      "si_slashblade:kinetic"
+    ]
+  },
+  "enchantments": [
+    {
+      "id": "minecraft:power",
+      "lvl": 3
+    },
+    {
+      "id": "minecraft:unbreaking",
+      "lvl": 3
+    },
+    {
+      "id": "minecraft:sharpness",
+      "lvl": 3
+    }
+  ]
+}

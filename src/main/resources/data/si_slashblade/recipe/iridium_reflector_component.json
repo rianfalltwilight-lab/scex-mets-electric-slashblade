@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RRR",
+    "CIC",
+    "RRR"
+  ],
+  "key": {
+    "R": {
+      "item": "mio_icif:reactor/item_reactor_thick_reflector"
+    },
+    "C": {
+      "item": "mio_icif:resource/item_copper_denseplate"
+    },
+    "I": {
+      "item": "mio_icif:resource/item_iridium_plate"
+    }
+  },
+  "result": {
+    "id": "si_slashblade:iridium_reflector_component",
+    "count": 1
+  },
+  "neoforge:conditions": [
+    {
+      "type": "si_slashblade:recipes_enabled"
+    }
+  ]
+}

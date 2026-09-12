@@ -1,0 +1,23 @@
+{
+  "item": "si_slashblade:fox_white",
+  "name": "si_slashblade:fox_white",
+  "render": {
+    "model": "slashblade:model/named/sange/sange.obj",
+    "texture": "slashblade:model/named/sange/white.png",
+    "carry_type": "default",
+    "summon_sword_color": 3355647
+  },
+  "properties": {
+    "attack_base": 16,
+    "max_damage": 160,
+    "slash_art": "slashblade:judgement_cut",
+    "sword_type": [],
+    "special_effects": []
+  },
+  "enchantments": [
+    {
+      "id": "minecraft:power",
+      "lvl": 1
+    }
+  ]
+}

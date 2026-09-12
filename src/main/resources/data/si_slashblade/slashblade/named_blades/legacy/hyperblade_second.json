@@ -1,0 +1,25 @@
+{
+  "item": "si_slashblade:hyperblade_second",
+  "name": "si_slashblade:hyperblade_second",
+  "render": {
+    "model": "si_slashblade:model/named/mrblade/basic.obj",
+    "texture": "si_slashblade:model/named/mrblade/hypersecond.png",
+    "carry_type": "ninja",
+    "summon_sword_color": 16744192
+  },
+  "properties": {
+    "attack_base": 20,
+    "max_damage": 512,
+    "slash_art": "si_slashblade:energy_level_transition",
+    "sword_type": [
+      "bewitched"
+    ],
+    "special_effects": []
+  },
+  "enchantments": [
+    {
+      "id": "minecraft:power",
+      "lvl": 2
+    }
+  ]
+}

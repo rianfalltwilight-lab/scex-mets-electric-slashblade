@@ -1,0 +1,50 @@
+{
+  "type": "slashblade:shaped_blade",
+  "category": "equipment",
+  "pattern": [
+    "CYC",
+    "XBX",
+    "CLC"
+  ],
+  "key": {
+    "X": {
+      "item": "mio_icif:resource/item_alloy_plate"
+    },
+    "Y": {
+      "item": "mio_icif:normal/item_advcircuit"
+    },
+    "L": {
+      "item": "mio_icif:normal/item_crystal_lev0"
+    },
+    "B": {
+      "type": "slashblade:blade",
+      "items": [
+        "si_slashblade:trblade_first"
+      ],
+      "request": {
+        "name": "si_slashblade:trblade_first",
+        "kill": 300,
+        "proud_soul": 0,
+        "refine": 0,
+        "enchantments": [
+          {
+            "id": "minecraft:power",
+            "lvl": 1
+          }
+        ]
+      }
+    },
+    "C": {
+      "item": "mio_icif:resource/item_niobium_titanium_plate"
+    }
+  },
+  "result": {
+    "id": "si_slashblade:hyperblade_second"
+  },
+  "blade": "si_slashblade:legacy/hyperblade_second",
+  "neoforge:conditions": [
+    {
+      "type": "si_slashblade:recipes_enabled"
+    }
+  ]
+}

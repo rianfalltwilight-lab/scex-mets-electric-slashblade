@@ -1,0 +1,39 @@
+{
+  "item": "si_slashblade:craftrev_extra",
+  "name": "si_slashblade:craftrev_extra",
+  "render": {
+    "model": "si_slashblade:model/named/mrblade/advanced.obj",
+    "texture": "si_slashblade:model/named/mrblade/texture_craft.png",
+    "carry_type": "pso2",
+    "summon_sword_color": 10506995
+  },
+  "properties": {
+    "attack_base": 1024,
+    "max_damage": 1280,
+    "slash_art": "si_slashblade:craft_revolution",
+    "sword_type": [
+      "bewitched"
+    ],
+    "special_effects": [
+      "si_slashblade:craft"
+    ]
+  },
+  "enchantments": [
+    {
+      "id": "minecraft:power",
+      "lvl": 12
+    },
+    {
+      "id": "minecraft:unbreaking",
+      "lvl": 12
+    },
+    {
+      "id": "minecraft:sharpness",
+      "lvl": 12
+    },
+    {
+      "id": "minecraft:looting",
+      "lvl": 3
+    }
+  ]
+}

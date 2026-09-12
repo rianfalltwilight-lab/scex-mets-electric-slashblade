@@ -1,0 +1,23 @@
+{
+  "item": "si_slashblade:trblade_first",
+  "name": "si_slashblade:trblade_first",
+  "render": {
+    "model": "si_slashblade:model/named/mrblade/basic.obj",
+    "texture": "si_slashblade:model/named/mrblade/trfirst.png",
+    "carry_type": "ninja",
+    "summon_sword_color": 14276889
+  },
+  "properties": {
+    "attack_base": 7,
+    "max_damage": 141,
+    "slash_art": "slashblade:drive_horizontal",
+    "sword_type": [],
+    "special_effects": []
+  },
+  "enchantments": [
+    {
+      "id": "minecraft:power",
+      "lvl": 1
+    }
+  ]
+}

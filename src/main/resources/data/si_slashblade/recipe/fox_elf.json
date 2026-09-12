@@ -1,0 +1,50 @@
+{
+  "type": "slashblade:shaped_blade",
+  "category": "equipment",
+  "pattern": [
+    "CYC",
+    "XBX",
+    "CLC"
+  ],
+  "key": {
+    "B": {
+      "type": "slashblade:blade",
+      "items": [
+        "si_slashblade:fox_black"
+      ],
+      "request": {
+        "name": "si_slashblade:fox_black",
+        "kill": 600,
+        "proud_soul": 6000,
+        "refine": 6,
+        "enchantments": [
+          {
+            "id": "minecraft:power",
+            "lvl": 1
+          }
+        ]
+      }
+    },
+    "X": {
+      "item": "minecraft:emerald_block"
+    },
+    "Y": {
+      "item": "mio_icif:normal/item_advcircuit"
+    },
+    "L": {
+      "item": "mio_icif:normal/item_crystal_lev0"
+    },
+    "C": {
+      "item": "mio_icif:resource/item_niobium_titanium_plate"
+    }
+  },
+  "result": {
+    "id": "si_slashblade:fox_elf"
+  },
+  "blade": "si_slashblade:legacy/fox_elf",
+  "neoforge:conditions": [
+    {
+      "type": "si_slashblade:recipes_enabled"
+    }
+  ]
+}
