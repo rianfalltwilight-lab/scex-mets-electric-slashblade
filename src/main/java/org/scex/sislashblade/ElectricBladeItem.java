@@ -38,6 +38,8 @@ public final class ElectricBladeItem extends ItemSlashBlade implements IElectric
         };
         BladeStateData state = new BladeStateData("item.si_slashblade."+s.id(), s.attack(), 0, 0, 0,
             false, false, ResourceLocation.fromNamespaceAndPath(artNamespace,s.art()), !List.of("trblade_first","fox_white","fox_black").contains(s.id()),
+            // Resharped 2.1+ adds defaultSwordTypes and destructable; use the codec defaults (unset, not destructable).
+            Optional.empty(), false,
             ResourceLocation.fromNamespaceAndPath("slashblade","standby"), CarryType.valueOf(s.carry().toUpperCase()),
             s.color(), false, Vec3.ZERO,
             Optional.of(resource(s.texture(),".png")),
