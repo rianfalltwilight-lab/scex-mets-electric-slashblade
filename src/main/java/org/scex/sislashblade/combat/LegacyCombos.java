@@ -69,8 +69,8 @@ public final class LegacyCombos {
             var target=CombatTargets.living(hit);if(target==null || !seen.add(target.getUUID()))continue;
             float damage=EnchantmentHelper.modifyDamage(level,stack,hit,user.damageSources().mobAttack(user),base);
             damage=Math.max(0,Math.min(damage,target.getHealth()-1));
-            if(damage>0)CombatTargets.attack(user.damageSources().mobAttack(user),damage,hit,true,true);
-            stack.getItem().hurtEnemy(stack,target,user);
+            if(damage>0 && CombatTargets.attack(user.damageSources().mobAttack(user),damage,hit,true,true))
+                stack.getItem().hurtEnemy(stack,target,user);
         }
     }
     private static void forceEdge(LivingEntity user) {
@@ -78,7 +78,7 @@ public final class LegacyCombos {
         var state=BladeStateAccess.of(user.getMainHandItem()).orElseThrow();
         var area=state.isBroken()?user.getBoundingBox().inflate(1,0,1).move(forward(user)):
             user.getBoundingBox().inflate(1.2,1.25,1.2).move(forward(user).scale(2).add(0,0.5,0));
-        for(var target:CombatTargets.within(level,user,area,8))AttackManager.doMeleeAttack(user,target,true,true);
+        for(var target:CombatTargets.within(level,user,area,8))CombatTargets.meleeAttack(user,target);
     }
     private static void battou(LivingEntity user) {
         if(!(user.level() instanceof ServerLevel level) || !(user.getMainHandItem().getItem() instanceof ElectricBladeItem))return;
@@ -86,7 +86,7 @@ public final class LegacyCombos {
         boolean perfect=stack.getDamageValue()==0 && stack.isEnchanted() && !state.isSealed();
         var area=state.isBroken()?user.getBoundingBox().inflate(1,0,1).move(forward(user)):
             perfect?user.getBoundingBox().inflate(5,0.75,5):user.getBoundingBox().inflate(2,0.75,2).move(forward(user).scale(2.5));
-        for(var target:CombatTargets.within(level,user,area,12))AttackManager.doMeleeAttack(user,target,true,true);
+        for(var target:CombatTargets.within(level,user,area,12))CombatTargets.meleeAttack(user,target);
         if(perfect)stack.hurtAndBreak(10,user,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
     }
 }

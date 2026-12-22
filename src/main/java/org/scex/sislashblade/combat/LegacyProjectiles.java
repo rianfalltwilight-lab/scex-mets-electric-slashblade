@@ -17,12 +17,17 @@ public final class LegacyProjectiles {
     public static void destroy(Entity entity,LivingEntity owner,double damage) {
         if(owner.level().isClientSide || !hostile(entity,owner)) return;
         // Vanilla fireballs may accept the attack as reflection instead of destruction.
-        if(entity instanceof AbstractHurtingProjectile && entity.hurt(owner.damageSources().mobAttack(owner),(float)damage)) return;
+        if(entity instanceof AbstractHurtingProjectile) {
+            entity.hurt(owner.damageSources().mobAttack(owner),(float)damage);return;
+        }
         entity.setDeltaMovement(Vec3.ZERO);entity.discard();
         ((ServerLevel)owner.level()).sendParticles(net.minecraft.core.particles.ParticleTypes.POOF,
             entity.getX(),entity.getY(),entity.getZ(),10,entity.getBbWidth(),entity.getBbHeight()/2,entity.getBbWidth(),0.02);
     }
     public static void clear(LivingEntity owner,AABB area,double damage,Entity self) {
-        for(var projectile:owner.level().getEntitiesOfClass(Projectile.class,area,e->e!=self && hostile(e,owner))) destroy(projectile,owner,damage);
+        for(var projectile:owner.level().getEntitiesOfClass(Projectile.class,area,e->e!=self && hostile(e,owner))) {
+            if(self instanceof Projectile source && net.neoforged.neoforge.event.EventHooks.onProjectileImpact(source,new net.minecraft.world.phys.EntityHitResult(projectile)))continue;
+            destroy(projectile,owner,damage);
+        }
     }
 }

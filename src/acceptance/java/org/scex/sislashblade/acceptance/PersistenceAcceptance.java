@@ -17,9 +17,11 @@ final class PersistenceAcceptance {
     private String original;
     private ItemEntity drop;
     private boolean done;
+    private org.scex.sislashblade.validation.RunEvidence evidence;
     void tick(MinecraftServer server){
         if(done)return;
         try{
+            if(evidence==null)evidence=org.scex.sislashblade.validation.RunEvidence.begin(server.getServerDirectory(),"persistence-server");
             var a=server.getPlayerList().getPlayerByName("SCEXProbeA");
             var b=server.getPlayerList().getPlayerByName("SCEXProbeB");
             if(ticks<0){
@@ -66,6 +68,8 @@ final class PersistenceAcceptance {
     }
     private void finish(MinecraftServer server,Map<String,Object> result){
         done=true;
+        result=new LinkedHashMap<>(result);
+        if(evidence!=null)evidence.finish(result);
         try{Files.writeString(server.getServerDirectory().resolve("persistence-server.json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(result));}catch(Exception e){e.printStackTrace();}
         server.halt(false);
     }

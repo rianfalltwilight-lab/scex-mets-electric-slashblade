@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "basis": "人工批准的 dev.9 默认规则（D1–D6）；此文件是独立测试基准，不由生产定义或生成器更新。",
+  "custom_arts": ["energy_level_transition", "kinetic_impact", "high_energy_particle_flow", "blood_revolution", "craft_revolution", "slash_dimension", "spear"],
+  "effects": ["mrblade", "kinetic", "blood", "craft", "fox"],
+  "blades": {
+    "trblade_first": {
+      "capacity": 30000, "transfer": 128, "tier": 2, "durability": 141, "attack": 7,
+      "art": "slashblade:drive_horizontal", "effects": [], "enchantments": {"minecraft:power": 1},
+      "input": {"item": "slashblade:slashblade", "name": "slashblade:none", "kill": 70, "proud_soul": 0, "refine": 0, "enchantments": {}}
+    },
+    "hyperblade_second": {
+      "capacity": 1000000, "transfer": 512, "tier": 3, "durability": 512, "attack": 20,
+      "art": "si_slashblade:energy_level_transition", "effects": [], "enchantments": {"minecraft:power": 2},
+      "input": {"item": "si_slashblade:trblade_first", "name": "si_slashblade:trblade_first", "kill": 300, "proud_soul": 0, "refine": 0, "enchantments": {"minecraft:power": 1}}
+    },
+    "mrblade_final": {
+      "capacity": 5000000, "transfer": 8192, "tier": 4, "durability": 640, "attack": 25,
+      "art": "si_slashblade:high_energy_particle_flow", "effects": ["si_slashblade:mrblade"],
+      "enchantments": {"minecraft:power": 3, "minecraft:unbreaking": 3, "minecraft:sharpness": 3},
+      "input": {"item": "si_slashblade:hyperblade_second", "name": "si_slashblade:hyperblade_second", "kill": 1000, "proud_soul": 0, "refine": 6, "enchantments": {"minecraft:power": 2}}
+    },
+    "kineticenergyblade_final": {
+      "capacity": 5000000, "transfer": 8192, "tier": 4, "durability": 451, "attack": 20,
+      "art": "si_slashblade:kinetic_impact", "effects": ["si_slashblade:kinetic"],
+      "enchantments": {"minecraft:power": 3, "minecraft:unbreaking": 3, "minecraft:sharpness": 3},
+      "input": {"item": "si_slashblade:hyperblade_second", "name": "si_slashblade:hyperblade_second", "kill": 1000, "proud_soul": 0, "refine": 6, "enchantments": {"minecraft:power": 2}}
+    },
+    "bloodrev_extra": {
+      "capacity": 100000000, "transfer": 32768, "tier": 5, "durability": 1280, "attack": 1024,
+      "art": "si_slashblade:blood_revolution", "effects": ["si_slashblade:blood"],
+      "enchantments": {"minecraft:power": 12, "minecraft:unbreaking": 12, "minecraft:sharpness": 12, "minecraft:looting": 3},
+      "input": {"item": "si_slashblade:mrblade_final", "name": "si_slashblade:mrblade_final", "kill": 1500, "proud_soul": 5000, "refine": 10, "enchantments": {"minecraft:power": 3, "minecraft:unbreaking": 3, "minecraft:sharpness": 3}}
+    },
+    "craftrev_extra": {
+      "capacity": 100000000, "transfer": 32768, "tier": 5, "durability": 1280, "attack": 1024,
+      "art": "si_slashblade:craft_revolution", "effects": ["si_slashblade:craft"],
+      "enchantments": {"minecraft:power": 12, "minecraft:unbreaking": 12, "minecraft:sharpness": 12, "minecraft:looting": 3},
+      "input": {"item": "si_slashblade:kineticenergyblade_final", "name": "si_slashblade:kineticenergyblade_final", "kill": 1600, "proud_soul": 5000, "refine": 12, "enchantments": {"minecraft:power": 3, "minecraft:unbreaking": 3, "minecraft:sharpness": 3}}
+    },
+    "fox_white": {
+      "capacity": 50000, "transfer": 256, "tier": 2, "durability": 160, "attack": 16,
+      "art": "slashblade:judgement_cut", "effects": [], "enchantments": {"minecraft:power": 1},
+      "input": {"item": "slashblade:slashblade", "name": "slashblade:none", "kill": 70, "proud_soul": 0, "refine": 0, "enchantments": {}}
+    },
+    "fox_black": {
+      "capacity": 50000, "transfer": 256, "tier": 2, "durability": 160, "attack": 16,
+      "art": "slashblade:piercing", "effects": [], "enchantments": {"minecraft:power": 1},
+      "input": {"item": "slashblade:slashblade", "name": "slashblade:none", "kill": 70, "proud_soul": 0, "refine": 0, "enchantments": {}}
+    },
+    "fox_faerie": {
+      "capacity": 2000000, "transfer": 2048, "tier": 3, "durability": 540, "attack": 23,
+      "art": "si_slashblade:slash_dimension", "effects": ["si_slashblade:fox"],
+      "enchantments": {"minecraft:power": 3, "minecraft:unbreaking": 3, "minecraft:sharpness": 6, "minecraft:looting": 3},
+      "input": {"item": "si_slashblade:fox_white", "name": "si_slashblade:fox_white", "kill": 600, "proud_soul": 6000, "refine": 6, "enchantments": {"minecraft:power": 1}}
+    },
+    "fox_elf": {
+      "capacity": 2000000, "transfer": 2048, "tier": 3, "durability": 540, "attack": 23,
+      "art": "si_slashblade:spear", "effects": ["si_slashblade:fox"],
+      "enchantments": {"minecraft:power": 3, "minecraft:unbreaking": 3, "minecraft:sharpness": 6, "minecraft:looting": 3},
+      "input": {"item": "si_slashblade:fox_black", "name": "si_slashblade:fox_black", "kill": 600, "proud_soul": 6000, "refine": 6, "enchantments": {"minecraft:power": 1}}
+    }
+  },
+  "tooltip_arguments": {
+    "energy": 3, "power_rules": 1, "upgrade": 0, "sa.direct": 1, "sa.dimension": 0, "sa.wear": 2, "sa.kinetic": 1,
+    "effect": 2, "effect.mrblade": 0, "effect.kinetic": 0, "effect.fox": 0, "effect.blood": 0, "effect.craft": 0,
+    "recipe.trblade_first": 0, "recipe.hyperblade_second": 0, "recipe.mrblade_final": 0, "recipe.kineticenergyblade_final": 0,
+    "recipe.bloodrev_extra": 0, "recipe.craftrev_extra": 0, "recipe.fox_white": 0, "recipe.fox_black": 0,
+    "recipe.fox_faerie": 0, "recipe.fox_elf": 0,
+    "sa.dimension.cost": 1, "sa.kinetic.cost": 2,
+    "recipe.default": 4, "recipe.nameless": 0, "recipe.actual": 1, "recipe.requirement": 4,
+    "recipe.enchantment": 2, "recipe.type": 1, "recipe.items": 1,
+    "recipe.met": 0, "recipe.unmet": 0, "recipe.unavailable": 0, "recipe.no_special": 0,
+    "type.none": 0, "type.edgefragment": 0, "type.broken": 0, "type.enchanted": 0,
+    "type.bewitched": 0, "type.fierceredge": 0, "type.noscabbard": 0, "type.sealed": 0,
+    "type.unbreakable": 0, "type.souleater": 0
+  }
+}

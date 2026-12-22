@@ -23,7 +23,9 @@ side="BOTH"
 [[dependencies.si_slashblade]]
 modId="mio_icif"
 type="required"
-versionRange="[0.1.7.10]"
+# The com.miophas API and EnergyPackCharging were introduced by SI 0.1.7.14.
+# Earlier 0.1.7.10/0.1.7.12 builds use incompatible packages.
+versionRange="[0.1.7.14,0.2)"
 side="BOTH"
 [[dependencies.si_slashblade]]
 modId="slashblade"

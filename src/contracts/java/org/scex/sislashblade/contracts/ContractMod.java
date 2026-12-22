@@ -1,8 +1,9 @@
 package org.scex.sislashblade.contracts;
 
 import com.google.gson.GsonBuilder;
-import com.singularity_iteration.mio_icif.api.MioIcifAPI;
-import com.singularity_iteration.mio_icif.api.capability.IMioIcifCapabilities;
+import com.miophas.singularity_iteration.core.api.MioIcifAPI;
+import com.miophas.singularity_iteration.core.api.capability.IMioIcifCapabilities;
+import com.miophas.singularity_iteration.core.prefab.blockentity.AbstractEnergyStorageBlockEntity;
 import mods.flammpfeil.slashblade.capability.slashblade.BladeStateAccess;
 import mods.flammpfeil.slashblade.registry.SlashArtsRegistry;
 import mods.flammpfeil.slashblade.registry.SpecialEffectsRegistry;
@@ -30,19 +31,32 @@ public final class ContractMod {
         var server=event.getServer();
         var results=new LinkedHashMap<String,Object>();
         var passed=new ArrayList<String>();
+        org.scex.sislashblade.validation.RunEvidence evidence=null;
         results.put("scope","registry, recipe presence, SI API accounting and serialized item state; not client acceptance");
         try {
+            evidence=org.scex.sislashblade.validation.RunEvidence.begin(server.getServerDirectory(),"contracts");
+            if(Boolean.getBoolean("scex.contracts.legacyWearOnly")) {
+                results.put("scope","targeted final EU wear: optional legacy route and native modern route; not full contracts or client acceptance");
+                LegacyWearContracts.run(server.overworld(),results);
+                results.put("success",true);
+                return;
+            }
             var access=server.registryAccess();
             var definitions=access.lookupOrThrow(SlashBladeDefinition.REGISTRY_KEY);
+            org.scex.sislashblade.validation.ApprovedDefaults.inventory(BladeSpec.ALL);
             for(BladeSpec spec:BladeSpec.ALL) {
                 var key=ResourceKey.create(SlashBladeDefinition.REGISTRY_KEY,SISlashBlade.id("legacy/"+spec.id()));
                 ItemStack stack=definitions.getOrThrow(key).value().getBlade(access);
+                org.scex.sislashblade.validation.ApprovedDefaults.blade(spec,stack);
                 require(stack.getItem() instanceof ElectricBladeItem,"wrong item class: "+spec.id());
                 var blade=(ElectricBladeItem)stack.getItem();
                 var state=BladeStateAccess.of(stack).orElseThrow();
                 require(state.getMaxDamage()==spec.durability(),"durability: "+spec.id());
                 require(state.getBaseAttackModifier()==spec.attack(),"attack: "+spec.id());
                 require(stack.isEnchanted(),"missing enchantments: "+spec.id());
+                for(var enchantment:java.util.List.of(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING,net.minecraft.world.item.enchantment.Enchantments.SHARPNESS))
+                    require(stack.supportsEnchantment(access.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(enchantment)),
+                        "missing sword enchantment support/tag: "+spec.id()+" / "+enchantment.location());
                 require(SlashArtsRegistry.REGISTRY.containsKey(state.getSlashArtsKey()),"unregistered SA: "+spec.id());
                 for(var effect:state.getSpecialEffects()) require(SpecialEffectsRegistry.REGISTRY.containsKey(effect),"unregistered effect");
                 if(org.scex.sislashblade.RecipeConfig.ENABLED.get()) {
@@ -52,10 +66,14 @@ public final class ContractMod {
                 for(var ingredient:recipe.getIngredients()) inputs.add(ingredient.isEmpty()?ItemStack.EMPTY:ingredient.getItems()[0].copy());
                 var grid=CraftingInput.of(recipe.getWidth(),recipe.getHeight(),inputs);
                 require(recipe.matches(grid,server.overworld()),"recipe minimum input rejected: "+spec.id());
-                int totalKills=0,totalSouls=0;
+                int totalKills=0,totalSouls=0,expectedRefine=state.getRefine();
+                long inheritedEnergy=0;
+                var inheritedName=net.minecraft.network.chat.Component.literal("升级保留铭文");
+                boolean sumRefine=mods.flammpfeil.slashblade.SlashBladeConfig.DO_CRAFTING_SUM_REFINE.get();
                 for(int slot=0;slot<inputs.size();slot++) {
                     var ingredientState=BladeStateAccess.of(inputs.get(slot));
                     if(ingredientState.isEmpty()) continue;
+                    org.scex.sislashblade.validation.ApprovedDefaults.ingredient(spec.id(),inputs.get(slot),recipe,grid,server.overworld());
                     var required=ingredientState.orElseThrow();
                     int kills=required.getKillCount(),souls=required.getProudSoulCount(),refine=required.getRefine();
                     if(kills>0) {
@@ -74,18 +92,46 @@ public final class ContractMod {
                         required.setRefine(refine);
                     }
                     required.setKillCount(kills+17);required.setProudSoulCount(souls+23);
+                    required.setRefine(refine+3);
+                    expectedRefine=sumRefine?expectedRefine+refine+3:Math.max(expectedRefine,refine+3);
+                    inputs.get(slot).set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,inheritedName);
+                    inputs.get(slot).enchant(access.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                        .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING),13);
+                    required.setSlashArtsKey(net.minecraft.resources.ResourceLocation.parse("slashblade:judgement_cut"));
+                    if(inputs.get(slot).getItem() instanceof ElectricBladeItem previous) {
+                        previous.setEnergy(inputs.get(slot),123);
+                        inheritedEnergy+=123;
+                    }
                     totalKills+=kills+17;totalSouls+=souls+23;
                 }
+                require(recipe.matches(grid,server.overworld()),"enriched upgrade fixture no longer matches: "+spec.id());
                 var crafted=recipe.assemble(grid,access);
                 require(crafted.getItem()==stack.getItem() && crafted.isEnchanted(),"wrong crafted blade/enchantments");
                 var craftedState=BladeStateAccess.of(crafted).orElseThrow();
                 require(craftedState.getKillCount()==state.getKillCount()+totalKills,"lost inherited kills");
                 require(craftedState.getProudSoulCount()==state.getProudSoulCount()+totalSouls,"lost inherited souls");
+                require(craftedState.getRefine()==expectedRefine,"lost inherited refine");
+                require(inheritedName.equals(crafted.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME)),"lost upgrade custom name");
+                require(craftedState.getSlashArtsKey().equals(state.getSlashArtsKey()),"upgrade did not use the new blade SA");
+                require(blade.getEnergy(crafted)==Math.min(inheritedEnergy,blade.getMaxEnergy()),"upgrade minted or lost EU");
+                require(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                    access.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING),crafted)==13,
+                    "upgrade clamped inherited overlevel enchantment: "+spec.id());
+                if(spec.id().equals("bloodrev_extra") || spec.id().equals("craftrev_extra"))
+                    for(var enchantment:java.util.List.of(net.minecraft.world.item.enchantment.Enchantments.POWER,net.minecraft.world.item.enchantment.Enchantments.SHARPNESS))
+                        require(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                            access.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(enchantment),crafted)>=12,"upgrade clamped default XII enchantment");
                 } else require(server.getRecipeManager().byKey(SISlashBlade.id(spec.id())).isEmpty(),"disabled recipe still loaded");
                 var electric=stack.getCapability(IMioIcifCapabilities.ELECTRIC_ITEM);
                 require(electric!=null,"electric capability missing");
                 blade.setEnergy(stack,0);
-                for(int i=0;i<100;i++) require(blade.addEnergy(stack,1)==1,"small packet loss");
+                for(int i=0;i<100;i++) {
+                    require(blade.addEnergy(stack,1)==1,"small packet loss");
+                    blade.reconcile(stack);
+                    if(i%10==9) stack=ItemStack.parse(access,stack.save(access)).orElseThrow();
+                    blade.reconcile(stack);
+                    require(blade.getEnergy(stack)==i+1,"small packet reconcile/save round trip: "+spec.id());
+                }
                 require(blade.getEnergy(stack)==100,"EU packet conservation");
                 var saved=stack.save(access);
                 ItemStack restored=ItemStack.parse(access,saved).orElseThrow();
@@ -150,6 +196,7 @@ public final class ContractMod {
                     require(((net.minecraft.world.entity.projectile.Projectile)restored).getOwner()==owner,"projectile owner lost after reload");
                 }
                 results.put("projectile_owner_reload",true);
+                owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,launchBlade);
                 owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
                     net.minecraft.core.registries.BuiltInRegistries.ITEM.get(SISlashBlade.id("trblade_first")).getDefaultInstance());
                 var replacement=owner.getMainHandItem();
@@ -161,6 +208,7 @@ public final class ContractMod {
                 float afterHit=target.getHealth();sword.tick();
                 require(target.getHealth()==afterHit,"removed sword repeated shatter");
                 testSwordExpiry(world,owner,target,results);
+                testMissingSwordSource(world,owner,target,results);
                 require(target.hasEffect(net.minecraft.world.effect.MobEffects.WITHER),"non-burst wither missing");
                 target.removeAllEffects();target.setHealth(target.getMaxHealth());target.invulnerableTime=0;
                 dimension.setPos(target.position());dimension.setDamage(100000);dimension.setLifetime(40);dimension.setIsCritical(true);
@@ -187,18 +235,31 @@ public final class ContractMod {
                 require(server.getRecipeManager().byKey(SISlashBlade.id("iridium_reflector_component")).isEmpty(),"disabled reflector recipe remained");
                 results.put("iridium_reflector_component_disabled",true);
             }
-            JointProtectionContracts.run(world,results);
-            CombatContracts.run(world,results);
-            testCharger(server);
-            results.put("mfsu_block_entity_charge",true);
+            var failures=new ArrayList<String>();
+            results.put("independent_case_failures",failures);
+            runCase("joint_protection",failures,()->JointProtectionContracts.run(world,results));
+            runCase("combat",failures,()->CombatContracts.run(world,results));
+            runCase("item_safety",failures,()->ItemSafetyContracts.run(world,results));
+            runCase("projectile_safety",failures,()->ProjectileSafetyContracts.run(world,results));
+            runCase("energy_interactions",failures,()->EnergyInteractionContracts.run(world,results));
+            runCase("recipe_presentation",failures,()->RecipePresentationContracts.run(server,results));
+            runCase("mfsu_charger",failures,()->{
+                testCharger(server);results.put("mfsu_block_entity_charge",true);
+            });
+            if(!failures.isEmpty())results.put("success",false);
         } catch(Throwable error) {
             results.put("success",false);results.put("failure",error.toString());error.printStackTrace();
         } finally {
             results.put("passed_blades",passed);
+            if(evidence!=null)evidence.finish(results);
             try {Files.writeString(Path.of("contract-results.json"),new GsonBuilder().setPrettyPrinting().create().toJson(results));}
             catch(Exception error) {error.printStackTrace();}
             server.execute(()->server.halt(false));
         }
+    }
+    private static void runCase(String name,java.util.List<String> failures,Runnable test) {
+        try {test.run();}
+        catch(Throwable error) {failures.add(name+": "+error);error.printStackTrace();}
     }
     private static void testSwordExpiry(net.minecraft.server.level.ServerLevel world,net.minecraft.world.entity.LivingEntity owner,
             net.minecraft.world.entity.LivingEntity target,java.util.Map<String,Object> results) {
@@ -206,6 +267,8 @@ public final class ContractMod {
         var expiry=new org.scex.sislashblade.combat.ParticleSword(org.scex.sislashblade.combat.RevolutionArts.SWORD.get(),world);
         expiry.setOwner(owner);expiry.configure(target,1,1);expiry.setPos(target.position());
         var tag=new net.minecraft.nbt.CompoundTag();require(expiry.save(tag),"expiry sword save");
+        var previousOffhand=owner.getOffhandItem();
+        try {
         owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,blade);
         var replacement=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(SISlashBlade.id("trblade_first")).getDefaultInstance();
         owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,replacement);
@@ -219,34 +282,69 @@ public final class ContractMod {
         var missing=(org.scex.sislashblade.combat.ParticleSword)net.minecraft.world.entity.EntityType.loadEntityRecursive(tag,world,e->e);
         owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,ItemStack.EMPTY);
         missing.tick();
-        require(target.getHealth()==health-1 && replacement.getDamageValue()==0,"missing source substituted another blade");
+        require(missing.isRemoved() && target.getHealth()==health-1 && replacement.getDamageValue()==0,"missing source substituted another blade");
         results.put("particle_shatter_and_source_blade",true);
+        } finally {owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,previousOffhand);}
+    }
+    private static void testMissingSwordSource(net.minecraft.server.level.ServerLevel world,net.minecraft.world.entity.LivingEntity owner,
+            net.minecraft.world.entity.LivingEntity target,java.util.Map<String,Object> results) {
+        var removedSource=owner.getMainHandItem();
+        var item=(ElectricBladeItem)removedSource.getItem();long beforeEnergy=item.getEnergy(removedSource);
+        var sword=new org.scex.sislashblade.combat.ParticleSword(org.scex.sislashblade.combat.RevolutionArts.SWORD.get(),world);
+        sword.setOwner(owner);sword.configure(target,0,40);sword.setDamage(2);sword.setPos(target.position());
+        var replacement=SISlashBlade.BLADES.get("trblade_first").get().getDefaultInstance();
+        long replacementEnergy=((ElectricBladeItem)replacement.getItem()).getEnergy(replacement);
+        owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,replacement);
+        try {
+            float health=target.getHealth();sword.doForceHitEntity(target);
+            require(sword.isRemoved() && target.getHealth()==health,"removed launch source still dealt direct damage");
+            require(item.getEnergy(removedSource)==beforeEnergy && ((ElectricBladeItem)replacement.getItem()).getEnergy(replacement)==replacementEnergy,
+                "removed launch source charged detached or replacement blade");
+            results.put("particle_removed_source_rejects_direct_hit",true);
+        } finally {sword.discard();owner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,removedSource);}
     }
     private static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
     private static void testCharger(net.minecraft.server.MinecraftServer server) {
         var level=server.overworld();
-        var pos=level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,level.getSharedSpawnPos()).above(4);
+        // Include the canopy so random forest spawns cannot put the machine in leaves.
+        var pos=level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,level.getSharedSpawnPos()).above(4);
         require(level.isEmptyBlock(pos),"charger test needs an empty position");
         var block=net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse("mio_icif:wiring/block_mfsu"));
         require(block!=net.minecraft.world.level.block.Blocks.AIR,"MFSU registration missing");
-        level.setBlockAndUpdate(pos,block.defaultBlockState());
-        try {
-            var machine=(com.singularity_iteration.mio_icif.Blocks.entity.mio_icif_Energy_Container)level.getBlockEntity(pos);
-            require(machine!=null,"MFSU block entity missing");
-            var storage=machine.getEnergyStorageCapability(null);
-            for(var spec:BladeSpec.ALL) {
+        require(level.shouldTickBlocksAt(net.minecraft.world.level.ChunkPos.asLong(pos)),"MFSU fixture needs a ticking chunk");
+        for(var spec:BladeSpec.ALL) {
+            // The SI EU/item ledger shares a per-tick transfer budget. Each blade gets
+            // a fresh real machine instead of resetting a controlled balance by force.
+            level.setBlockAndUpdate(pos,block.defaultBlockState());
+            try {
+                var machine=(AbstractEnergyStorageBlockEntity)level.getBlockEntity(pos);
+                require(machine!=null,"MFSU block entity missing");
+                var inputSide=java.util.Arrays.stream(net.minecraft.core.Direction.values()).filter(machine::canConsumePowerFromSide).findFirst().orElseThrow();
+                var outputSide=java.util.Arrays.stream(net.minecraft.core.Direction.values()).filter(machine::canProvidePowerFromSide).findFirst().orElseThrow();
+                var input=level.getCapability(com.miophas.singularity_iteration.core.api.energy.storage.EUApi.SIDED,pos,inputSide);
+                var output=level.getCapability(com.miophas.singularity_iteration.core.api.energy.storage.EUApi.SIDED,pos,outputSide);
+                require(input!=null && output!=null,"MFSU sided EU capabilities missing");
+                long budget=Math.min(10000,Math.min(machine.getEnergyStorageCapability(inputSide).getMaxReceive(),
+                    machine.getEnergyStorageCapability(outputSide).getMaxExtract()))/2;
+                require(budget>0 && input.receive(budget,false)==budget && input.getAmount()==budget,"MFSU sided EU input budget: "+spec.id());
                 var stack=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(SISlashBlade.id(spec.id())).getDefaultInstance();
                 var blade=(ElectricBladeItem)stack.getItem();blade.setEnergy(stack,0);
-                machine.setItem(0,stack);machine.setItem(1,ItemStack.EMPTY);storage.setEnergy(10000);
-                com.singularity_iteration.mio_icif.Blocks.entity.mio_icif_Energy_Container.tick(level,pos,level.getBlockState(pos),machine);
-                long received=blade.getEnergy(machine.getItem(0));
+                machine.setItem(0,stack);machine.setItem(1,ItemStack.EMPTY);
+                AbstractEnergyStorageBlockEntity.tick(level,pos,level.getBlockState(pos),machine);
+                var charged=machine.getItem(0);long received=blade.getEnergy(charged);
                 require(received>0 && received<=spec.transfer(),"MFSU charge rate: "+spec.id());
-                require(storage.getAmount()+received==10000,"MFSU charge conservation: "+spec.id());
-                machine.setItem(0,ItemStack.EMPTY);machine.setItem(1,stack);storage.setEnergy(0);
-                com.singularity_iteration.mio_icif.Blocks.entity.mio_icif_Energy_Container.tick(level,pos,level.getBlockState(pos),machine);
-                require(storage.getAmount()==0 && blade.getEnergy(stack)==received,"MFSU discharge slot extracted tool EU");
+                require(input.getAmount()+received==budget,"MFSU charge conservation: "+spec.id());
+                long remainder=input.getAmount();
+                require(output.extract(remainder,false)==remainder && input.getAmount()==0,"MFSU sided EU output: "+spec.id());
+                machine.setItem(0,ItemStack.EMPTY);machine.setItem(1,charged);
+                require(input.receive(1,true)==1,"MFSU discharge fixture exhausted its input budget: "+spec.id());
+                AbstractEnergyStorageBlockEntity.tick(level,pos,level.getBlockState(pos),machine);
+                require(input.getAmount()==0 && blade.getEnergy(charged)==received,"MFSU discharge slot extracted tool EU");
+                machine.clearContent();
+            } finally {
+                if(level.getBlockEntity(pos) instanceof net.minecraft.world.Container container)container.clearContent();
+                level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             }
-            machine.clearContent();
-        } finally {level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}
+        }
     }
 }

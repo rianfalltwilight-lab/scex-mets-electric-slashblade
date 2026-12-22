@@ -60,38 +60,53 @@ public final class RevolutionArts {
     private static Entity target(LivingEntity user,double range,int searchEnd,double searchRange) {
         var state=BladeStateAccess.of(user.getMainHandItem()).orElseThrow();
         Entity locked=state.getTargetEntity(user.level());
-        if(locked instanceof LivingEntity living && living.distanceTo(user)<range && CombatTargets.permitted(user,living) && TargetSelector.lockon.test(user,living)) return living;
+        if(locked instanceof LivingEntity living && living.distanceTo(user)<range && CombatTargets.permitted(user,living)
+            && TargetSelector.lockon.test(user,living) && visible(user,living)) return living;
         for(int distance=2;distance<searchEnd;distance+=2) {
             var box=user.getBoundingBox().inflate(2,0.25,2).move(user.getLookAngle().scale(distance));
             var targets=CombatTargets.within(user.level(),user,box,searchRange);
             Entity nearest=null;double best=searchRange*searchRange;
-            for(Entity entity:targets) if(entity instanceof LivingEntity && entity.distanceToSqr(user)<best) {
+            for(Entity entity:targets) if(entity instanceof LivingEntity && entity.distanceToSqr(user)<best && visible(user,entity)) {
                 nearest=entity;best=entity.distanceToSqr(user);
             }
             if(nearest!=null) return nearest;
         }
         return null;
     }
+    static boolean visible(LivingEntity user,Entity target) {
+        return CombatTargets.clipLoaded(user.level(),user.getEyePosition(),target.getEyePosition(),user)
+            .filter(hit->hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS).isPresent();
+    }
     public static ParticleSword spawnSword(LivingEntity user,Entity target,double damage,int delay,int lifetime,int color) {
+        return spawnSword(user,user.getMainHandItem(),target,damage,delay,lifetime,color);
+    }
+    public static ParticleSword spawnSword(LivingEntity user,net.minecraft.world.item.ItemStack source,Entity target,double damage,int delay,int lifetime,int color) {
+        var sword=createSword(user,source,target,damage,delay,lifetime,color);
+        user.level().addFreshEntity(sword);return sword;
+    }
+    private static ParticleSword createSword(LivingEntity user,net.minecraft.world.item.ItemStack source,Entity target,double damage,int delay,int lifetime,int color) {
         ParticleSword sword=new ParticleSword(SWORD.get(),user.level());
+        // The blade that produced this hit may already be in another slot or container.
+        // Capture it before setOwner's main-hand fallback, keeping ownership only for attribution.
+        sword.captureBlade(source);
         sword.setOwner(user);sword.setDamage(damage);sword.setColor(color);sword.setRoll(90);
-        sword.configure(target,delay,lifetime);
         double spread=(user.getRandom().nextDouble()-0.5)*2;
         double yaw=Math.toRadians(-user.getYRot()+90);
         sword.setPos(user.getX()+spread*Math.sin(yaw)*2,user.getY()+(1-Math.abs(spread))*2,user.getZ()+spread*Math.cos(yaw)*2);
-        user.level().addFreshEntity(sword);
+        sword.configure(target,delay,lifetime);
         return sword;
     }
     private static void perform(LivingEntity user,String art) {
         if(user.level().isClientSide) return;
         var stack=user.getMainHandItem();
-        if(!(stack.getItem() instanceof ElectricBladeItem blade)) return;
+        if(!(stack.getItem() instanceof ElectricBladeItem blade) || blade.getEnergy(stack)<=0
+            || BladeStateAccess.of(stack).orElseThrow().isBroken()) return;
         Entity target=art.equals("high_energy_particle_flow")?target(user,30,20,30):target(user,50);
         if(target==null) {BladeStateAccess.of(stack).orElseThrow().updateComboSeq(user,SISlashBlade.id("legacy_kiriorosi"));return;}
-        if(!blade.spend(stack,1_000_000)) return;
+        if(!blade.spend(stack,org.scex.sislashblade.ArtCost.REVOLUTION.eu())) return;
         var state=BladeStateAccess.of(stack).orElseThrow();
         int power=EnchantmentHelper.getItemEnchantmentLevel(user.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.POWER),stack);
-        AttackManager.doMeleeAttack(user,target,true,true);
+        if(!CombatTargets.meleeAttack(user,target)) {blade.addEnergy(stack,org.scex.sislashblade.ArtCost.REVOLUTION.eu());return;}
         target.setDeltaMovement(Vec3.ZERO);target.hasImpulse=true;
         if(target instanceof LivingEntity living) StunManager.setStun(living);
         int count,lifetime;double damage;
@@ -114,13 +129,13 @@ public final class RevolutionArts {
         int[] colors={16711680,16776960,255,65280,65535,41215,9072383};
         for(int i=0;i<count && target.isAlive();i++) {
             int color=art.equals("craft_revolution")?colors[i%7]:art.equals("blood_revolution")?(i%2==0?0xFFA07A:0xFF6347):0x00CED1;
-            var sword=spawnSword(user,target,damage,art.equals("craft_revolution")?i+1:1+i/2,lifetime,color);
+            var sword=createSword(user,stack,target,damage,art.equals("craft_revolution")?i+1:1+i/2,lifetime,color);
             sword.setExplosive(art.equals("high_energy_particle_flow") && i%2==0);
             if(art.equals("blood_revolution")) {
-                sword.setDeltaMovement(19,19,19);
                 double spread=Math.cos(3*i)+3*Math.cos(i*Math.PI)+0.5;
                 sword.setPos(user.getX()+spread,user.getY()+Math.tan(3*i)+0.5,user.getZ()+spread);
-            } else if(art.equals("craft_revolution")) sword.setDeltaMovement(18,18,18);
+            }
+            user.level().addFreshEntity(sword);
         }
         if(art.equals("craft_revolution") && target.isAlive()) FoxArts.controller(user,"craft",damage);
         state.updateComboSeq(user,SISlashBlade.id("legacy_kiriorosi"));

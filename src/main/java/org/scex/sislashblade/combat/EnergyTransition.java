@@ -36,9 +36,9 @@ public final class EnergyTransition {
     private static void perform(LivingEntity user) {
         if(user.level().isClientSide) return;
         var stack=user.getMainHandItem();
-        if(!(stack.getItem() instanceof ElectricBladeItem blade)) return;
+        if(!(stack.getItem() instanceof ElectricBladeItem blade) || blade.getEnergy(stack)<=0) return;
         // Legacy damageItem accepts the last strike, including Unbreaking and creative rules.
-        stack.hurtAndBreak(20,user,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+        stack.hurtAndBreak(org.scex.sislashblade.ArtCost.TRANSITION.wear(),user,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
         var state=BladeStateAccess.of(stack).orElseThrow();
         double damage=state.getBaseAttackModifier()+state.getRefine();
         var rank=user.getData(CapabilityConcentrationRank.RANK_POINT.get());

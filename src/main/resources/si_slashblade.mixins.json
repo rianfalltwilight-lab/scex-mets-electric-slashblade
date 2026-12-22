@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "org.scex.sislashblade.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ItemAPIMixin"],
+  "mixins": ["ItemAPIMixin", "SlashBladeRecipeMixin", "ElectricBladeFinalWearMixin", "LegacyElectricBladeFinalWearMixin", "AttackHelperMixin"],
   "injectors": {"defaultRequire": 1}
 }

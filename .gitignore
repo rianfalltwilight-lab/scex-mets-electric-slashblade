@@ -3,3 +3,4 @@ build*/
 runs/
 libs/
 *.log
+__pycache__/

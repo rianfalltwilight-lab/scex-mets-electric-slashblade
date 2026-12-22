@@ -25,6 +25,7 @@ public final class LegacyDrive extends EntityDrive {
     private boolean multiHit=true;
     private int age;
     private final HashSet<UUID> hits=new HashSet<>();
+    private final java.util.Map<UUID,Integer> lastHits=new java.util.HashMap<>();
     public LegacyDrive(EntityType<? extends Projectile> type,Level level) {super(type,level);}
     @Override public void setOwner(Entity owner) {ownerUuid=owner==null?null:owner.getUUID();super.setOwner(owner);launchBlade.capture(owner);}
     @Override public Entity getOwner() {
@@ -36,23 +37,29 @@ public final class LegacyDrive extends EntityDrive {
     @Override public void tick() {
         if(isRemoved()) return;
         baseTick();++age;
+        Vec3 start=position(),velocity=getDeltaMovement().scale(1.05f),end=start.add(velocity);
         if(!level().isClientSide) {
             if(!(getOwner() instanceof LivingEntity owner) || !owner.isAlive()) {discard();return;}
-            var area=new net.minecraft.world.phys.AABB(position().add(-1.5,-1.5,-1.5),position().add(1.5,1.5,1.5));
+            var block=CombatTargets.clipLoaded(level(),start,end,this);
+            if(block.isEmpty()) {discard();return;}
+            if(block.get().getType()!=net.minecraft.world.phys.HitResult.Type.MISS)end=block.get().getLocation();
+            var area=new net.minecraft.world.phys.AABB(start,end).inflate(1.5);
             if(!launchBlade.resolve(owner).isEmpty()) {
                 LegacyProjectiles.clear(owner,area,getDamage(),this);
-                if(!multiHit || age%2==0) {
-                    var tickHits=new HashSet<UUID>();
-                    for(var target:CombatTargets.within(level(),owner,area,64)) {
-                        var living=CombatTargets.living(target);
-                        if(living!=null && target.getBoundingBox().intersects(area) && tickHits.add(living.getUUID())) onHitEntity(new EntityHitResult(target));
-                    }
+                var tickHits=new HashSet<UUID>();
+                for(var target:CombatTargets.candidates(level(),owner,area,64)) {
+                    var living=CombatTargets.living(target);if(living==null)continue;
+                    var bounds=target.getBoundingBox().inflate(1.5);
+                    var crossing=bounds.contains(start)?java.util.Optional.of(start):bounds.clip(start,end);
+                    boolean visible=CombatTargets.clipLoaded(level(),start,target.getBoundingBox().getCenter(),this)
+                        .filter(hit->hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS).isPresent();
+                    if(crossing.isPresent() && visible && tickHits.add(living.getUUID()))onHitEntity(new EntityHitResult(target,crossing.get()));
+                    if(isRemoved())return;
                 }
             }
-            if(!level().noCollision(this,getBoundingBox()) || age>=getLifetime()) {discard();return;}
+            if(block.get().getType()!=net.minecraft.world.phys.HitResult.Type.MISS || age>=getLifetime()) {setPos(end);discard();return;}
         }
-        Vec3 velocity=getDeltaMovement().scale(1.05f);
-        setDeltaMovement(velocity);setPos(position().add(velocity));hasImpulse=true;
+        setDeltaMovement(velocity);setPos(end);hasImpulse=true;
     }
     @Override public EntityHitResult getRayTrace(Vec3 start,Vec3 end) {
         return ProjectileUtil.getEntityHitResult(level(),this,start,end,getBoundingBox().expandTowards(getDeltaMovement()).inflate(1),
@@ -62,23 +69,28 @@ public final class LegacyDrive extends EntityDrive {
     @Override protected void onHitEntity(EntityHitResult result) {
         var target=CombatTargets.living(result.getEntity());
         if(level().isClientSide || !(getOwner() instanceof LivingEntity owner) || target==null
-            || !CombatTargets.eligible(owner,target) || !multiHit && hits.contains(target.getUUID())) return;
+            || !CombatTargets.eligible(owner,result.getEntity()) || !multiHit && hits.contains(target.getUUID())
+            || multiHit && age-lastHits.getOrDefault(target.getUUID(),-2)<2) return;
+        if(net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this,result)) {discard();return;}
         hits.add(target.getUUID());
+        lastHits.put(target.getUUID(),age);
         float armorPiercing=getIsCritical() && target.isAlive()?Math.min(1,Math.max(0,target.getHealth()-1)):0;
         // One collision is one capped damage event, including its legacy AP bonus.
-        CombatTargets.attack(damageSources().indirectMagic(this,owner),(float)Math.max(1,getDamage())+armorPiercing,result.getEntity(),true,true);
+        if(!CombatTargets.attack(damageSources().indirectMagic(this,owner),(float)Math.max(1,getDamage())+armorPiercing,result.getEntity(),true,true))return;
         launchBlade.hit(owner,target);
         getKnockBack().action.accept(target);
     }
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);launchBlade.save(tag);if(ownerUuid!=null) tag.putUUID("si_owner",ownerUuid);
         tag.putInt("si_age",age);tag.putBoolean("si_multi",multiHit);
-        int i=0;for(UUID hit:hits) tag.putUUID("si_hit_"+i++,hit);tag.putInt("si_hits",i);
+        int i=0;for(UUID hit:hits) {tag.putUUID("si_hit_"+i,hit);tag.putInt("si_last_hit_"+i,lastHits.getOrDefault(hit,-2));i++;}tag.putInt("si_hits",i);
     }
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         launchBlade.load(tag);super.readAdditionalSaveData(tag);ownerUuid=tag.hasUUID("si_owner")?tag.getUUID("si_owner"):null;
-        age=Math.max(0,tag.getInt("si_age"));multiHit=tag.getBoolean("si_multi");hits.clear();
-        for(int i=0;i<Math.min(256,tag.getInt("si_hits"));i++) if(tag.hasUUID("si_hit_"+i)) hits.add(tag.getUUID("si_hit_"+i));
+        age=Math.max(0,tag.getInt("si_age"));multiHit=tag.getBoolean("si_multi");hits.clear();lastHits.clear();
+        for(int i=0;i<Math.min(256,tag.getInt("si_hits"));i++) if(tag.hasUUID("si_hit_"+i)) {
+            var hit=tag.getUUID("si_hit_"+i);hits.add(hit);lastHits.put(hit,tag.contains("si_last_hit_"+i)?tag.getInt("si_last_hit_"+i):-2);
+        }
     }
     public static LegacyDrive radial(LivingEntity owner,Vec3 center,float yaw,float pitch,int life,int color,double damage) {
         if(owner.level().isClientSide) return null;

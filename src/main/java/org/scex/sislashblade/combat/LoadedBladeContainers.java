@@ -18,7 +18,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 public final class LoadedBladeContainers {
     private static final Map<ServerLevel,Map<Long,WeakReference<LevelChunk>>> CHUNKS=new WeakHashMap<>();
     private LoadedBladeContainers() {}
-    public record Match(ItemStack stack,BlockEntity container) {}
+    public record Match(ItemStack stack,BlockEntity container,int slot) {}
     public static void register() {
         NeoForge.EVENT_BUS.addListener(LoadedBladeContainers::loaded);
         NeoForge.EVENT_BUS.addListener(LoadedBladeContainers::unloaded);
@@ -46,8 +46,9 @@ public final class LoadedBladeContainers {
                 // A never-opened loot container cannot contain a player's previously launched blade.
                 if(block instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity loot && loot.getLootTable()!=null)continue;
                 for(int i=0;i<container.getContainerSize();i++) {
+                    CombatMetrics.count(CombatMetrics.Counter.SOURCE_CONTAINER_SLOTS);
                     var stack=container.getItem(i);
-                    if(matches.test(stack))return new Match(stack,block);
+                    if(matches.test(stack))return new Match(stack,block,i);
                 }
             }
         }

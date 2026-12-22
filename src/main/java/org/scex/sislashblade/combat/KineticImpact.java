@@ -32,7 +32,7 @@ public final class KineticImpact {
     private static void perform(LivingEntity user) {
         if(user.level().isClientSide) return;
         var stack=user.getMainHandItem();
-        if(!(stack.getItem() instanceof ElectricBladeItem blade)) return;
+        if(!(stack.getItem() instanceof ElectricBladeItem blade) || blade.getEnergy(stack)<=0) return;
         var rank=user.getData(CapabilityConcentrationRank.RANK_POINT.get());
         int level=rank.getRank(user.level().getGameTime()).level;
         if(level>=4) {
@@ -41,7 +41,7 @@ public final class KineticImpact {
             rank.addRankPoint(user,level-1L-rank.getRankPoint(user.level().getGameTime()));
             FoxArts.controller(user,"kinetic",0.5);
         } else {
-            stack.hurtAndBreak(60,user,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            stack.hurtAndBreak(org.scex.sislashblade.ArtCost.KINETIC.wear(),user,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
             double damage=BladeStateAccess.of(stack).orElseThrow().getBaseAttackModifier();
             LegacyDrive.doSlash(user,90,45,Vec3.ZERO,true,damage,2);
         }

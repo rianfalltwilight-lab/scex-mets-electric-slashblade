@@ -19,11 +19,13 @@ final class ChunkAcceptance {
     private String bladeId;
     private long energy;
     private boolean done;
+    private org.scex.sislashblade.validation.RunEvidence evidence;
     private final BlockPos far=new BlockPos(16384,180,16384);
     void tick(MinecraftServer server){
         if(done)return;
         var world=server.overworld();
         try{
+            if(evidence==null)evidence=org.scex.sislashblade.validation.RunEvidence.begin(server.getServerDirectory(),"chunk-server");
             var a=server.getPlayerList().getPlayerByName("SCEXProbeA");
             var b=server.getPlayerList().getPlayerByName("SCEXProbeB");
             if(a==null){if(++waiting>12000)throw new IllegalStateException("chunk test clients absent");return;}
@@ -89,6 +91,8 @@ final class ChunkAcceptance {
     }
     private void finish(MinecraftServer server,Map<String,Object> result){
         done=true;
+        result=new LinkedHashMap<>(result);
+        if(evidence!=null)evidence.finish(result);
         server.overworld().setChunkForced(far.getX()>>4,far.getZ()>>4,false);
         try{Files.writeString(server.getServerDirectory().resolve("chunk-server.json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(result));}catch(Exception e){e.printStackTrace();}
         server.halt(false);

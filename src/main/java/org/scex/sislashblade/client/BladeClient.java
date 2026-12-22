@@ -34,16 +34,18 @@ public final class BladeClient {
             var animations=(java.util.Map<ResourceLocation,Object>)bridge.getMethod("getAnimation").invoke(instance);
             var constructor=Class.forName("mods.flammpfeil.slashblade.compat.playerAnim.VmdAnimation")
                 .getConstructor(ResourceLocation.class,double.class,double.class,boolean.class);
+            var additions=new java.util.LinkedHashMap<ResourceLocation,Object>();
             for(var id:mods.flammpfeil.slashblade.registry.ComboStateRegistry.REGISTRY.keySet()) {
                 if(!id.getNamespace().equals(SISlashBlade.MOD_ID))continue;
                 var combo=mods.flammpfeil.slashblade.registry.ComboStateRegistry.REGISTRY.get(id);
                 var motion=combo.getMotionLoc().equals(mods.flammpfeil.slashblade.init.DefaultResources.testLocation)
                     ?mods.flammpfeil.slashblade.init.DefaultResources.testPLLocation
                     :ResourceLocation.parse("slashblade:model/pa/player_motion.vmd");
-                animations.put(id,constructor.newInstance(motion,(double)combo.getStartFrame(),(double)combo.getEndFrame(),combo.getLoop()));
+                additions.put(id,constructor.newInstance(motion,(double)combo.getStartFrame(),(double)combo.getEndFrame(),combo.getLoop()));
             }
-        } catch(ReflectiveOperationException error) {
-            throw new IllegalStateException("Installed SlashBlade Player Animator API does not match the locked runtime",error);
+            animations.putAll(additions);
+        } catch(ReflectiveOperationException | LinkageError | RuntimeException error) {
+            com.mojang.logging.LogUtils.getLogger().warn("Optional Player Animator bridge unavailable; keeping native SlashBlade animation",error);
         }
     }
 

@@ -1,8 +1,8 @@
 [
   {
-    "file": "[拔刀剑：重锋] SlashBladeResharped-2.2.1-1.21.1.jar",
-    "size": 3930976,
-    "sha256": "ee0f2e9dc320df20d3f0e3d84805a0d92a068aeef379afbf2dac48fa03e34f9a"
+    "file": "[拔刀剑：重锋] SlashBladeResharped-2.2.3-1.21.1.jar",
+    "size": 3975649,
+    "sha256": "f58788326d9501677d67028105f4e24e4e1d650f4beae8d16868718e8ff0dd31"
   },
   {
     "file": "[拔刀剑重锋核心] mrqxs_Slashblade_Core-1.21.1-1.4.4.jar",
@@ -15,8 +15,8 @@
     "sha256": "a45df2125c26219974aba7507ffc9afe7b83acc941a386af3faacb1cc0056fde"
   },
   {
-    "file": "[SI] SingularityIteration-0.1.7.10-beta.jar",
-    "size": 7813173,
-    "sha256": "db5ae94bc9bd259e1f132b0233272e2bb63e537dd640b7e5c1aa36d17ac87062"
+    "file": "SingularityIteration-0.1.7.14.jar",
+    "size": 8766969,
+    "sha256": "a394e7b3ae7bea67c175fd5295085146366f8ebfd7af7c54c89a812bb78a6bc8"
   }
 ]

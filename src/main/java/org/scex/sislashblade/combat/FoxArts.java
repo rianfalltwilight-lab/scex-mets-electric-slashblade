@@ -55,22 +55,23 @@ public final class FoxArts {
     }
     private static Entity findDimensionTarget(LivingEntity user,int lockedRange) {
         Entity locked=BladeStateAccess.of(user.getMainHandItem()).orElseThrow().getTargetEntity(user.level());
-        if(locked instanceof LivingEntity living && living.distanceTo(user)<lockedRange && CombatTargets.eligible(user,living)) return living;
+        if(locked instanceof LivingEntity living && living.distanceTo(user)<lockedRange && CombatTargets.eligible(user,living) && RevolutionArts.visible(user,living)) return living;
         for(int distance=2;distance<20;distance+=2) {
             var box=user.getBoundingBox().inflate(8,0.25,8).move(user.getLookAngle().scale(distance));
             var candidate=user.level().getEntitiesOfClass(LivingEntity.class,box,e->e!=user && CombatTargets.eligible(user,e))
-                .stream().filter(e->e.distanceToSqr(user)<900).min(java.util.Comparator.comparingDouble(e->e.distanceToSqr(user)));
+                .stream().filter(e->e.distanceToSqr(user)<900 && RevolutionArts.visible(user,e)).min(java.util.Comparator.comparingDouble(e->e.distanceToSqr(user)));
             if(candidate.isPresent()) return candidate.get();
         }
         return null;
     }
     private static void perform(LivingEntity user,String art) {
         if(user.level().isClientSide) return;
-        var stack=user.getMainHandItem();if(!(stack.getItem() instanceof ElectricBladeItem blade)) return;
+        var stack=user.getMainHandItem();if(!(stack.getItem() instanceof ElectricBladeItem blade)
+            || blade.getEnergy(stack)<=0 || BladeStateAccess.of(stack).orElseThrow().isBroken()) return;
         Entity target=findDimensionTarget(user,art.equals("slash_dimension_just")?30:40);
         // Old targeted just dimension skips the EU call; retain that branch explicitly.
         boolean freeJust=art.equals("slash_dimension_just") && target!=null;
-        if(!freeJust && !blade.spend(stack,10000)) return;
+        if(!freeJust && !blade.spend(stack,org.scex.sislashblade.ArtCost.FOX.eu())) return;
         if(art.equals("spear")) {
             double speed=user.onGround()?7:8.4;
             double yaw=Math.toRadians(user.getYRot());
@@ -88,10 +89,17 @@ public final class FoxArts {
             var state=BladeStateAccess.of(stack).orElseThrow();
             int power=EnchantmentHelper.getItemEnchantmentLevel(user.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.POWER),stack);
             double damage=10+state.getAttackAmplifier()*power;
-            Vec3 pos=target==null?user.level().clip(new ClipContext(user.getEyePosition(),user.getEyePosition().add(user.getLookAngle().scale(5)),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,user)).getLocation():target.getBoundingBox().getCenter();
+            Vec3 pos;
+            if(target==null) {
+                var trace=CombatTargets.clipLoaded(user.level(),user.getEyePosition(),user.getEyePosition().add(user.getLookAngle().scale(5)),user);
+                if(trace.isEmpty()) {if(!freeJust)blade.addEnergy(stack,org.scex.sislashblade.ArtCost.FOX.eu());return;}
+                pos=trace.get().getLocation();
+            } else pos=target.getBoundingBox().getCenter();
             if(target!=null) {
                 double radius=freeJust?4:8;
-                for(var enemy:CombatTargets.within(user.level(),user,target.getBoundingBox().inflate(radius,0.25,radius),40)) AttackManager.doMeleeAttack(user,enemy,true,true);
+                boolean accepted=false;
+                for(var enemy:CombatTargets.within(user.level(),user,target.getBoundingBox().inflate(radius,0.25,radius),40)) accepted|=CombatTargets.meleeAttack(user,enemy);
+                if(!accepted) {if(!freeJust)blade.addEnergy(stack,org.scex.sislashblade.ArtCost.FOX.eu());return;}
             }
             DimensionField field=new DimensionField(DIMENSION.get(),user.level());field.setOwner(user);field.setPos(pos);field.setDamage(damage);field.setColor(0xFF1493);field.setLifetime(target!=null && !freeJust?40:60);field.setIsCritical(freeJust || target==null);user.level().addFreshEntity(field);
             boolean just=art.equals("slash_dimension_just");

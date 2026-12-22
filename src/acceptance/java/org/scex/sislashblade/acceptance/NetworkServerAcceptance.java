@@ -18,11 +18,14 @@ import java.nio.file.*;
 public final class NetworkServerAcceptance {
     private int ticks,stage=-1,waitTicks;
     private boolean finished;
+    private org.scex.sislashblade.validation.RunEvidence evidence;
     private int diagnosticTicks;
     private final ChunkAcceptance chunk=new ChunkAcceptance();
     private final PersistenceAcceptance persistence=new PersistenceAcceptance();
+    private final InputScenario input=Boolean.getBoolean("scex.acceptance.input")?new InputScenario(true):null;
     public NetworkServerAcceptance(){NeoForge.EVENT_BUS.addListener(this::tick);}
     private void tick(ServerTickEvent.Post event){
+        if(input!=null){tickInput(event.getServer());return;}
         if(Boolean.getBoolean("scex.acceptance.chunk")){chunk.tick(event.getServer());return;}
         if(++diagnosticTicks%20==0) for(var connection:event.getServer().getConnection().getConnections()) {
             var listener=connection.getPacketListener();
@@ -36,6 +39,7 @@ public final class NetworkServerAcceptance {
         if(finished)return;
         var server=event.getServer();
         try {
+            if(evidence==null)evidence=org.scex.sislashblade.validation.RunEvidence.begin(server.getServerDirectory(),"network-server");
             var players=server.getPlayerList().getPlayers();
             if(stage<0 && players.size()!=2){if(++waitTicks>12000)throw new IllegalStateException("two clients did not connect");return;}
             if(stage<0){stage=0;ticks=0;}
@@ -59,14 +63,31 @@ public final class NetworkServerAcceptance {
             }
             if(++ticks>=1050){
                 server.getPlayerList().saveAll();
-                var result=java.util.Map.of("success",true,"stages",stage,"scope","Two-client inventory/equipment sequence sent; see both client reports for reception assertions");
+                var result=new java.util.LinkedHashMap<String,Object>(java.util.Map.of("success",true,"stages",stage,"scope","Two-client inventory/equipment sequence sent; see both client reports for reception assertions"));
+                evidence.finish(result);
                 Files.writeString(server.getServerDirectory().resolve("network-server.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result));
                 finished=true;server.halt(false);
             }
         }catch(Throwable error){
             error.printStackTrace();finished=true;
-            try{Files.writeString(server.getServerDirectory().resolve("network-server.json"),new GsonBuilder().create().toJson(java.util.Map.of("success",false,"failure",error.toString())));}catch(Exception ignored){}
+            var result=new java.util.LinkedHashMap<String,Object>(java.util.Map.of("success",false,"failure",error.toString()));
+            if(evidence!=null)evidence.finish(result);
+            try{Files.writeString(server.getServerDirectory().resolve("network-server.json"),new GsonBuilder().create().toJson(result));}catch(Exception ignored){}
             server.halt(false);
         }
+    }
+    private void tickInput(net.minecraft.server.MinecraftServer server) {
+        if(finished)return;
+        try {
+            if(evidence==null)evidence=org.scex.sislashblade.validation.RunEvidence.begin(server.getServerDirectory(),"network-server");
+            input.tick(server);if(!input.done())return;
+            var result=new java.util.LinkedHashMap<String,Object>(input.report());evidence.finish(result);
+            Files.writeString(server.getServerDirectory().resolve("network-server.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result));
+        } catch(Throwable error) {
+            error.printStackTrace();var result=new java.util.LinkedHashMap<String,Object>();result.put("success",false);result.put("failure",error.toString());
+            if(evidence!=null)evidence.finish(result);
+            try{Files.writeString(server.getServerDirectory().resolve("network-server.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result));}catch(Exception writing){writing.printStackTrace();}
+        }
+        finished=true;server.halt(false);
     }
 }

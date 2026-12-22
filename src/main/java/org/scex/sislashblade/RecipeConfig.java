@@ -28,3 +28,5 @@ public final class RecipeConfig {
         @Override public MapCodec<? extends ICondition> codec() { return RecipeConfig.CODEC; }
     }
 }
+
+

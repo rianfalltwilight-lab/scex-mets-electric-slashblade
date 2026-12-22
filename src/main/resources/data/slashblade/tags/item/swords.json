@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "si_slashblade:trblade_first",
+    "si_slashblade:hyperblade_second",
+    "si_slashblade:mrblade_final",
+    "si_slashblade:kineticenergyblade_final",
+    "si_slashblade:bloodrev_extra",
+    "si_slashblade:craftrev_extra",
+    "si_slashblade:fox_white",
+    "si_slashblade:fox_black",
+    "si_slashblade:fox_faerie",
+    "si_slashblade:fox_elf"
+  ]
+}

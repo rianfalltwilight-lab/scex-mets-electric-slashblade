@@ -1,6 +1,6 @@
 package org.scex.sislashblade.energy;
 
-import com.singularity_iteration.mio_icif.api.capability.IMioIcifCapabilities;
+import com.miophas.singularity_iteration.core.api.capability.IMioIcifCapabilities;
 import net.minecraft.world.item.ItemStack;
 import org.scex.sislashblade.ElectricBladeItem;
 
@@ -24,3 +24,5 @@ public final class BladeElectricCapability implements IMioIcifCapabilities.ICapa
         return simulate?extracted:blade.extractEnergy(stack,extracted);
     }
 }
+
+

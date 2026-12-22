@@ -28,3 +28,5 @@ public final class EnergyMath {
         return Math.max(0, Math.min(Math.max(0, offered), capacity - clamp(energy, capacity)));
     }
 }
+
+

@@ -46,10 +46,10 @@ public final class BladeField extends Projectile {
             for(var target:CombatTargets.within(level(),owner,owner.getBoundingBox().inflate(3),6)) {
                 var living=CombatTargets.living(target);
                 if(living==null || !hits.add(living.getUUID())) continue;
+                if(!CombatTargets.attack(owner.damageSources().mobAttack(owner),Float.MAX_VALUE,target,true,true))continue;
                 living.setDeltaMovement(Vec3.ZERO);living.hasImpulse=true;
                 living.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    com.singularity_iteration.mio_icif.effect.mio_icif_effects.RADIATION,100,3));
-                CombatTargets.attack(owner.damageSources().mobAttack(owner),Float.MAX_VALUE,target,true,true);
+                    com.miophas.singularity_iteration.common.effect.mio_icif_effects.RADIATION,100,3));
                 // Do not force death after a canceled or capped attack.
             }
             if(age>=10) discard();
@@ -58,7 +58,8 @@ public final class BladeField extends Projectile {
             owner.setDeltaMovement(kinetic?Vec3.ZERO:owner.getDeltaMovement().multiply(1,0,1));owner.hasImpulse=true;
             if(age==1 || age==5) {
                 owner.playSound(net.minecraft.sounds.SoundEvents.BLAZE_HURT,1,1);
-                AttackManager.areaAttack(owner,entity->{},1.0f,true,true,false);
+                for(var target:CombatTargets.within(level(),owner,TargetSelector.getResolvedAxisAligned(owner.getBoundingBox(),owner.getLookAngle(),TargetSelector.getResolvedReach(owner)),TargetSelector.getResolvedReach(owner)))
+                    CombatTargets.meleeAttack(owner,target);
                 LegacyDrive.doSlash(owner,age==1?90:-90,20,Vec3.ZERO,true,damage,kinetic?0.1f:3);
             }
             if(age>=5) discard();

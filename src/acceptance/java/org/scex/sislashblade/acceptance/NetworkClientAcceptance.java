@@ -13,9 +13,11 @@ final class NetworkClientAcceptance {
     private static boolean connected,finished,driveSeen;
     private static int ticks,retries;
     private static boolean deathSeen,respawnSent;
+    private static org.scex.sislashblade.validation.RunEvidence evidence;
     static void tick(Minecraft mc){
         if(finished)return;
         try{
+            if(evidence==null)evidence=org.scex.sislashblade.validation.RunEvidence.begin(mc.gameDirectory.toPath(),Boolean.getBoolean("scex.acceptance.chunk")?"chunk-client":Boolean.getBoolean("scex.acceptance.resume")?"persistence-client":"network-client");
             if(mc.player!=null && mc.level!=null){
                 connected=true;mc.options.pauseOnLostFocus=false;
                 if(mc.player.isDeadOrDying()){
@@ -27,7 +29,10 @@ final class NetworkClientAcceptance {
                 for(var entity:mc.level.entitiesForRendering())if(entity instanceof LegacyDrive drive && drive.getOwner()!=null)driveSeen=true;
                 if(!own.isEmpty() && ++ticks>3000)throw new IllegalStateException("dedicated server did not finish");
             }else if(connected){
-                if(own.size()!=(Boolean.getBoolean("scex.acceptance.resume")?1:10) || (!Boolean.getBoolean("scex.acceptance.chunk") && remote.size()!=(Boolean.getBoolean("scex.acceptance.resume")?1:10)) || (!Boolean.getBoolean("scex.acceptance.resume") && !driveSeen))throw new IllegalStateException("incomplete sync: own="+own.size()+", remote="+remote.size()+", drive="+driveSeen);
+                boolean chunk=Boolean.getBoolean("scex.acceptance.chunk"),resume=Boolean.getBoolean("scex.acceptance.resume");
+                int expected=chunk || resume?1:10;
+                if(own.size()!=expected || (!chunk && remote.size()!=expected) || (!chunk && !resume && !driveSeen))
+                    throw new IllegalStateException("incomplete sync: own="+own.size()+", remote="+remote.size()+", drive="+driveSeen);
                 finish(mc,null);
             }
         }catch(Throwable error){finish(mc,error);}
@@ -63,8 +68,9 @@ final class NetworkClientAcceptance {
     private static void finish(Minecraft mc,Throwable error){
         finished=true;var result=new LinkedHashMap<String,Object>();
         result.put("success",error==null);result.put("death_seen",deathSeen);result.put("connection_retries",retries);result.put("own_inventory",own);result.put("remote_equipment",remote);result.put("wave_owner_received",driveSeen);
-        result.put("scope",Boolean.getBoolean("scex.acceptance.resume")?"Actual dedicated-server reconnection; saved fox_elf identity, EU and custom components received":"Actual dedicated-server loopback connection; ten blade identities, EU and custom components received in inventory and other-player equipment");
+        result.put("scope",Boolean.getBoolean("scex.acceptance.chunk")?"Chunk unload/reload fixture; initial fox_elf identity, EU and components received; see server report for unload assertions":Boolean.getBoolean("scex.acceptance.resume")?"Actual dedicated-server reconnection; saved fox_elf identity, EU and custom components received":"Actual dedicated-server loopback connection; ten blade identities, EU and custom components received in inventory and other-player equipment");
         if(error!=null){result.put("failure",error.toString());error.printStackTrace();}
+        if(evidence!=null)evidence.finish(result);
         try{Files.writeString(Path.of(mc.gameDirectory.getAbsolutePath(),Boolean.getBoolean("scex.acceptance.chunk")?"chunk-client.json":Boolean.getBoolean("scex.acceptance.resume")?"persistence-client.json":"network-client.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result));}catch(Exception e){e.printStackTrace();}
         mc.stop();
     }

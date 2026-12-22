@@ -31,16 +31,22 @@ public final class DimensionField extends EntityJudgementCut {
     public DimensionField(EntityType<? extends Projectile> type,Level level) { super(type,level); }
     @Override public void tick() {
         if(isRemoved()) return;
+        if(!level().isClientSide && !CombatTargets.loadedSegment(level(),position(),position())) {discard();return;}
         baseTick();
         if(level().isClientSide) return;
         if(++elapsed>=getLifetime() || !(getOwner() instanceof LivingEntity owner) || !owner.isAlive()) {discard();return;}
-        if(!launchBlade.resolve(owner).isEmpty()) LegacyProjectiles.clear(owner,getBoundingBox(),getDamage(),this);
+        if(launchBlade.resolve(owner).isEmpty()) {discard();return;}
+        LegacyProjectiles.clear(owner,getBoundingBox(),getDamage(),this);
         if(elapsed<8 && elapsed%2==0) playSound(net.minecraft.sounds.SoundEvents.WITHER_HURT,0.2f,0.5f+0.25f*random.nextFloat());
         var seen=new java.util.HashSet<java.util.UUID>();
         if(elapsed%2==0) for(var target:CombatTargets.within(level(),owner,getBoundingBox(),64)) {
             var living=CombatTargets.living(target);if(living==null || !target.getBoundingBox().intersects(getBoundingBox()) || !seen.add(living.getUUID())) continue;
             // r32 ArmorPiercing has limit=-1 and clamps to at least 1, so its effective AP is 1.
-            if(getIsCritical() && living.isAlive()) CombatTargets.extraDamage(owner,target,Math.min(1,Math.max(0,living.getHealth()-1)));
+            // Non-critical pulses deal no immediate damage, but their controls still need an allowed hit.
+            float pulse=getIsCritical()?Math.min(1,Math.max(0,living.getHealth()-1)):0;
+            var source=owner.damageSources().indirectMagic(this,owner);
+            boolean accepted=pulse==0?CombatTargets.controlHit(source,target,true,true):CombatTargets.attack(source,pulse,target,true,true);
+            if(!accepted)continue;
             Vec3 before=living.position();
             launchBlade.hit(owner,living);
             if(!living.position().equals(before)) living.teleportTo(before.x,before.y,before.z);
@@ -71,8 +77,9 @@ public final class DimensionField extends EntityJudgementCut {
             if(distance<1.0e-8) continue;
             double strength=1-distance;
             Vec3 push=offset.scale(strength>0?strength*strength*5/distance:-strength*5/distance);
-            target.setDeltaMovement(target.getDeltaMovement().add(push));target.hasImpulse=true;
-            CombatTargets.attack(owner.damageSources().mobAttack(owner),7,target,true,true);
+            if(CombatTargets.attack(owner.damageSources().mobAttack(owner),7,target,true,true)) {
+                target.setDeltaMovement(target.getDeltaMovement().add(push));target.hasImpulse=true;
+            }
         }
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag) {

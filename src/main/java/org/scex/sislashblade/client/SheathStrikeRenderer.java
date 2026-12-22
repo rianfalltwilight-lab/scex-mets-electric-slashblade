@@ -31,3 +31,5 @@ public final class SheathStrikeRenderer {
         else if(target.startsWith("blade"))event.setTarget(target.contains("luminous")?"sheath_luminous":"sheath");
     }
 }
+
+

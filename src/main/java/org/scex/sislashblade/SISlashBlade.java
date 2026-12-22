@@ -12,7 +12,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import com.singularity_iteration.mio_icif.api.capability.IMioIcifCapabilities;
+import com.miophas.singularity_iteration.core.api.capability.IMioIcifCapabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.scex.sislashblade.energy.BladeElectricCapability;
 
@@ -37,6 +37,7 @@ public final class SISlashBlade {
     }
     public SISlashBlade(IEventBus bus,net.neoforged.fml.ModContainer container) {
         RecipeConfig.register(bus,container);
+        org.scex.sislashblade.energy.BladeStateTransfers.register();
         COMPONENTS.register(bus); ITEMS.register(bus);
         org.scex.sislashblade.combat.EnergyTransition.register(bus);
         org.scex.sislashblade.combat.KineticImpact.register(bus);

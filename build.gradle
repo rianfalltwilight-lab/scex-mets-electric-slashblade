@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.144'
 }
-version = '0.1.0-dev.6'
+version = '0.1.0-dev.11'
 tasks.named('processResources') {
     inputs.property('mod_version', project.version)
     filesMatching('META-INF/neoforge.mods.toml') { expand(mod_version: project.version) }
@@ -12,9 +12,28 @@ base { archivesName = 'si-slashblade-integration' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 java.withSourcesJar()
 layout.buildDirectory = file(providers.gradleProperty('verificationBuildDir').getOrElse('build'))
+def validationPython = providers.gradleProperty('validationPython').getOrElse('python')
+def validationEvidence = { String action, File directory, String mode, String result, Map settings ->
+    def arguments = [validationPython, '-B', file('scripts/si-slashblade-run-evidence.py').absolutePath,
+                     action, '--run-dir', directory.absolutePath, '--mode', mode,
+                     '--build-dir', layout.buildDirectory.get().asFile.absolutePath]
+    if (result != null) arguments.addAll(['--result', result])
+    if (action == 'prepare') settings.each { key, value -> arguments.addAll(['--setting', "${key}=${value}"]) }
+    providers.exec { commandLine arguments }.result.get().assertNormalExitValue()
+}
+def acceptanceModes = ['acceptanceCombos', 'acceptanceFlightOnly', 'acceptanceInput'].findAll {
+    providers.gradleProperty(it).getOrElse('false') == 'true'
+}
+if (acceptanceModes.size() > 1) throw new GradleException('Select only one acceptance mode: combo, flight, or input')
 sourceSets {
-    acceptance
-    contracts
+    acceptance {
+        java.srcDir 'src/validation/java'
+        resources.srcDir 'src/validation/resources'
+    }
+    contracts {
+        java.srcDir 'src/validation/java'
+        resources.srcDir 'src/validation/resources'
+    }
     energyContracts { java.srcDir 'src/test/java' }
     test { java.setSrcDirs([]) }
 }
@@ -25,7 +44,21 @@ tasks.register('energyContract', JavaExec) {
     mainClass = 'org.scex.sislashblade.energy.EnergyMathContract'
     javaLauncher = javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(21) }
 }
-tasks.named('check') { dependsOn tasks.named('energyContract') }
+tasks.register('validationContracts', Exec) {
+    environment 'PYTHONIOENCODING', 'utf-8'
+    commandLine validationPython, '-B', file('scripts/si-slashblade-validation-contracts.py').absolutePath
+}
+tasks.register('dataContracts', Exec) {
+    environment 'PYTHONIOENCODING', 'utf-8'
+    commandLine validationPython, '-B', file('scripts/si-slashblade-data-contracts.py').absolutePath
+}
+tasks.register('validateResources', Exec) {
+    environment 'PYTHONIOENCODING', 'utf-8'
+    commandLine validationPython, '-B', file('scripts/si-slashblade-validate-artifact.py').absolutePath,
+        '--resources', file('src/main/resources').absolutePath, '--no-report'
+}
+tasks.named('check') { dependsOn tasks.named('energyContract'), tasks.named('contractsClasses'), tasks.named('acceptanceClasses'),
+    tasks.named('validationContracts'), tasks.named('dataContracts'), tasks.named('validateResources') }
 tasks.register('contractsJar', Jar) {
     dependsOn tasks.named('contractsClasses')
     from sourceSets.contracts.output
@@ -44,7 +77,19 @@ neoForge {
     runs {
         client { client(); gameDirectory = file('runs/client') }
         server { server(); gameDirectory = file('runs/server') }
-        contracts { server(); sourceSet=sourceSets.contracts; gameDirectory=file('runs/contracts') }
+        data {
+            data()
+            jvmArguments.addAll '-Xmx2G', '-XX:ActiveProcessorCount=2'
+            gameDirectory=layout.buildDirectory.dir('datagen-run').get().asFile
+            programArguments.addAll '--mod', 'si_slashblade', '--all', '--output',
+                file(providers.gradleProperty('bladeDataOutput').getOrElse('build/generated-blade-data')).absolutePath
+        }
+        contracts {
+            server(); sourceSet=sourceSets.contracts
+            gameDirectory=file(providers.gradleProperty('contractsGameDir').getOrElse('runs/contracts'))
+            programArguments.add '--nogui'
+            jvmArguments.add '-Xmx4G'
+        }
     }
     mods {
         si_slashblade { sourceSet sourceSets.main }
@@ -53,6 +98,7 @@ neoForge {
 }
 neoForge.runs.client.loadedMods = [neoForge.mods.si_slashblade]
 neoForge.runs.server.loadedMods = [neoForge.mods.si_slashblade]
+neoForge.runs.data.loadedMods = [neoForge.mods.si_slashblade]
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 }
@@ -72,11 +118,10 @@ tasks.register('verifyLocalDependencies') {
 }
 tasks.withType(JavaCompile).configureEach { dependsOn tasks.named('verifyLocalDependencies') }
 tasks.named('runContracts') {
-    doFirst { file('runs/contracts/contract-results.json').delete() }
+    def directory=file(providers.gradleProperty('contractsGameDir').getOrElse('runs/contracts'))
+    doFirst { validationEvidence('prepare', directory, 'contracts', null, [:]) }
     doLast {
-        def result=file('runs/contracts/contract-results.json')
-        if(!result.isFile() || new groovy.json.JsonSlurper().parse(result).success != true)
-            throw new GradleException('Runtime contracts failed; inspect runs/contracts/contract-results.json and logs/latest.log')
+        validationEvidence('verify', directory, 'contracts', 'contract-results.json', [:])
     }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
@@ -100,6 +145,7 @@ neoForge.runs {
         client()
         sourceSet=sourceSets.acceptance
         gameDirectory=file(providers.gradleProperty('acceptanceGameDir').getOrElse('runs/client-acceptance'))
+        jvmArguments.add '-Xmx4G'
         programArguments.addAll '--quickPlaySingleplayer', 'acceptance'
         loadedMods=[neoForge.mods.si_slashblade,neoForge.mods.si_slashblade_acceptance]
     }
@@ -108,32 +154,40 @@ neoForge.runs.contracts.loadedMods=[neoForge.mods.si_slashblade,neoForge.mods.si
 
 // A clean process exit alone is not graphical acceptance.
 tasks.named('runAcceptance') {
-    def result = file(providers.gradleProperty('acceptanceGameDir').getOrElse('runs/client-acceptance') + (providers.gradleProperty('acceptanceCombos').getOrElse('false') == 'true' ? '/combo-acceptance.json' : '/client-acceptance.json'))
-    doFirst { result.delete() }
+    def directory=file(providers.gradleProperty('acceptanceGameDir').getOrElse('runs/client-acceptance'))
+    def mode=providers.gradleProperty('acceptanceInput').getOrElse('false') == 'true' ? 'input' :
+        providers.gradleProperty('acceptanceCombos').getOrElse('false') == 'true' ? 'combo' :
+        providers.gradleProperty('acceptanceFlightOnly').getOrElse('false') == 'true' ? 'flight' : 'client'
+    def result=mode == 'input' ? 'input-acceptance.json' : mode == 'combo' ? 'combo-acceptance.json' : 'client-acceptance.json'
+    doFirst { validationEvidence('prepare', directory, mode, null, [pack:providers.gradleProperty('acceptancePack').getOrElse('false')]) }
     doLast {
-        if (!result.isFile() || new groovy.json.JsonSlurper().parse(result).success != true)
-            throw new GradleException('Graphical acceptance did not complete; inspect ' + result.parent)
+        validationEvidence('verify', directory, mode, result, [:])
     }
 }
 
 neoForge.runs.acceptance.systemProperty("scex.acceptance.pack", providers.gradleProperty("acceptancePack").getOrElse("false"))
+neoForge.runs.acceptance.systemProperty('scex.acceptance.flightOnly',providers.gradleProperty('acceptanceFlightOnly').getOrElse('false'))
+neoForge.runs.acceptance.systemProperty('scex.acceptance.input',providers.gradleProperty('acceptanceInput').getOrElse('false'))
 
 neoForge.runs.acceptance.systemProperty("neoforge.enableGameTest", "false")
 neoForge.runs {
     networkServer {
-        server(); sourceSet=sourceSets.acceptance; gameDirectory=file('runs/network-server')
+        server(); sourceSet=sourceSets.acceptance; gameDirectory=file(providers.gradleProperty('networkServerGameDir').getOrElse('runs/network-server'))
+        jvmArguments.add '-Xmx3G'
         programArguments.add '--nogui'
         loadedMods=[neoForge.mods.si_slashblade,neoForge.mods.si_slashblade_acceptance]
     }
     networkA {
-        client(); sourceSet=sourceSets.acceptance; gameDirectory=file('runs/network-a')
-        programArguments.addAll '--username','SCEXProbeA','--quickPlayMultiplayer','127.0.0.1:25690'
+        client(); sourceSet=sourceSets.acceptance; gameDirectory=file(providers.gradleProperty('networkAGameDir').getOrElse('runs/network-a'))
+        jvmArguments.add '-Xmx2G'
+        programArguments.addAll '--username','SCEXProbeA','--quickPlayMultiplayer',providers.gradleProperty('networkAddress').getOrElse('127.0.0.1:25690')
         systemProperty 'scex.acceptance.network','true'
         loadedMods=[neoForge.mods.si_slashblade,neoForge.mods.si_slashblade_acceptance]
     }
     networkB {
-        client(); sourceSet=sourceSets.acceptance; gameDirectory=file('runs/network-b')
-        programArguments.addAll '--username','SCEXProbeB','--quickPlayMultiplayer','127.0.0.1:25690'
+        client(); sourceSet=sourceSets.acceptance; gameDirectory=file(providers.gradleProperty('networkBGameDir').getOrElse('runs/network-b'))
+        jvmArguments.add '-Xmx2G'
+        programArguments.addAll '--username','SCEXProbeB','--quickPlayMultiplayer',providers.gradleProperty('networkAddress').getOrElse('127.0.0.1:25690')
         systemProperty 'scex.acceptance.network','true'
         loadedMods=[neoForge.mods.si_slashblade,neoForge.mods.si_slashblade_acceptance]
     }
@@ -150,6 +204,7 @@ neoForge.runs {
 
 [neoForge.runs.networkServer,neoForge.runs.networkA,neoForge.runs.networkB].each {
     it.systemProperty('scex.acceptance.resume', providers.gradleProperty('acceptanceResume').getOrElse('false'))
+    it.systemProperty('scex.acceptance.input', providers.gradleProperty('acceptanceInput').getOrElse('false'))
 }
 
 [neoForge.runs.networkServer,neoForge.runs.networkA,neoForge.runs.networkB].each {
@@ -171,11 +226,13 @@ tasks.register('acceptanceJar', Jar) {
         def mode = providers.gradleProperty('acceptanceChunk').getOrElse('false') == 'true' ? 'chunk' :
             (providers.gradleProperty('acceptanceResume').getOrElse('false') == 'true' ? 'persistence' : 'network')
         def side = runName == 'NetworkServer' ? 'server' : 'client'
-        def result = file("runs/${directory}/${mode}-${side}.json")
-        doFirst { result.delete() }
+        def propertyName=runName[0].toLowerCase() + runName.substring(1) + 'GameDir'
+        def runDirectory=file(providers.gradleProperty(propertyName).getOrElse("runs/${directory}"))
+        def validationMode="${mode}-${side}"
+        doFirst { validationEvidence('prepare', runDirectory, validationMode, null,
+            [address:providers.gradleProperty('networkAddress').getOrElse('127.0.0.1:25690')]) }
         doLast {
-            if (!result.isFile() || new groovy.json.JsonSlurper().parse(result).success != true)
-                throw new GradleException('Network acceptance failed or incomplete: ' + result)
+            validationEvidence('verify', runDirectory, validationMode, "${mode}-${side}.json", [:])
         }
     }
 }
